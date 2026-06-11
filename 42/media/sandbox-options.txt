@@ -1,0 +1,37 @@
+VERSION = 1,
+
+option CJSFurnitureStorageBoost.Enabled
+{
+    type = boolean,
+    default = true,
+    page = CJSFurnitureStorageBoost,
+    translation = CJSFurnitureStorageBoost_Enabled,
+}
+
+option CJSFurnitureStorageBoost.CapacityMultiplier
+{
+    type = integer,
+    min = 100,
+    max = 1000,
+    default = 200,
+    page = CJSFurnitureStorageBoost,
+    translation = CJSFurnitureStorageBoost_CapacityMultiplier,
+}
+
+option CJSFurnitureStorageBoost.MaxCapacity
+{
+    type = integer,
+    min = 0,
+    max = 9999,
+    default = 0,
+    page = CJSFurnitureStorageBoost,
+    translation = CJSFurnitureStorageBoost_MaxCapacity,
+}
+
+option CJSFurnitureStorageBoost.Debug
+{
+    type = boolean,
+    default = false,
+    page = CJSFurnitureStorageBoost,
+    translation = CJSFurnitureStorageBoost_Debug,
+}

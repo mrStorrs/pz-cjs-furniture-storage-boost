@@ -1,0 +1,15 @@
+Sandbox_EN = {
+    Sandbox_CJSFurnitureStorageBoost = "CJS Furniture Storage Boost",
+
+    Sandbox_CJSFurnitureStorageBoost_Enabled = "Enabled",
+    Sandbox_CJSFurnitureStorageBoost_Enabled_tooltip = "Boosts capacity for world furniture containers.",
+
+    Sandbox_CJSFurnitureStorageBoost_CapacityMultiplier = "Capacity Multiplier",
+    Sandbox_CJSFurnitureStorageBoost_CapacityMultiplier_tooltip = "Percent of the original furniture container capacity. 200 means double capacity.",
+
+    Sandbox_CJSFurnitureStorageBoost_MaxCapacity = "Maximum Capacity",
+    Sandbox_CJSFurnitureStorageBoost_MaxCapacity_tooltip = "Optional cap after the multiplier is applied. Use 0 for no cap. This will not reduce containers below their original capacity.",
+
+    Sandbox_CJSFurnitureStorageBoost_Debug = "Debug Logging",
+    Sandbox_CJSFurnitureStorageBoost_Debug_tooltip = "Prints furniture capacity changes to the console.",
+}
