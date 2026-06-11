@@ -2,6 +2,7 @@ CJSFurnitureStorageBoost = CJSFurnitureStorageBoost or {}
 
 local ORIGINAL_CAPACITY_PREFIX = "CJSFSB_OriginalCapacity_"
 local APPLIED_CAPACITY_PREFIX = "CJSFSB_AppliedCapacity_"
+local OVERRIDE_CAPACITY_PREFIX = "CJSFSB_OverrideCapacity_"
 
 local defaults = {
     Enabled = true,
@@ -11,6 +12,7 @@ local defaults = {
 }
 
 local unpackArgs = unpack or table.unpack
+local methodsPatched = false
 
 local function option(key)
     local vars = SandboxVars and SandboxVars.CJSFurnitureStorageBoost
@@ -47,11 +49,25 @@ local function call(object, methodName, ...)
 
     local args = { ... }
     local ok, result = pcall(function()
+        if not object[methodName] then return nil end
         return object[methodName](object, unpackArgs(args))
     end)
 
     if ok then return result end
     return nil
+end
+
+local function wrapMethod(class, methodName, wrapper)
+    if not (__classmetatables and class) then return false end
+
+    local metatable = __classmetatables[class]
+    if not (metatable and metatable.__index) then return false end
+
+    local original = metatable.__index[methodName]
+    if not original then return false end
+
+    metatable.__index[methodName] = wrapper(original)
+    return true
 end
 
 local function isExcludedWorldObject(object)
@@ -105,6 +121,44 @@ local function containerLabel(container, index)
     return tostring(index)
 end
 
+local function matchingContainerIndex(parent, container)
+    if not (parent and container) then return nil end
+
+    local count = containerCount(parent)
+    if count <= 0 then return nil end
+
+    for index = 0, count - 1 do
+        if containerAt(parent, index) == container then
+            return index
+        end
+    end
+
+    return nil
+end
+
+local function overrideCapacityForContainer(container)
+    if not option("Enabled") then return nil end
+    if not container then return nil end
+
+    local parent = call(container, "getParent")
+    if not parent then return nil end
+    if isExcludedWorldObject(parent) then return nil end
+    if isExcludedContainerParent(parent) then return nil end
+
+    local index = matchingContainerIndex(parent, container)
+    if not index then return nil end
+
+    local modData = call(parent, "getModData")
+    if not modData then return nil end
+
+    local capacity = tonumber(modData[OVERRIDE_CAPACITY_PREFIX .. tostring(index)])
+    if capacity and capacity > 0 then
+        return capacity
+    end
+
+    return nil
+end
+
 local function targetCapacity(originalCapacity)
     local target = math.floor((originalCapacity * capacityMultiplier()) + 0.5)
     local cap = maxCapacity()
@@ -148,9 +202,15 @@ local function boostContainer(object, container, index)
     end
 
     local boostedCapacity = targetCapacity(originalCapacity)
-    if boostedCapacity == currentCapacity then return false end
+    local currentOverride = tonumber(modData[OVERRIDE_CAPACITY_PREFIX .. tostring(index)])
 
-    call(container, "setCapacity", boostedCapacity)
+    if boostedCapacity == currentCapacity and currentOverride == boostedCapacity then return false end
+
+    if boostedCapacity ~= currentCapacity then
+        call(container, "setCapacity", boostedCapacity)
+    end
+
+    modData[OVERRIDE_CAPACITY_PREFIX .. tostring(index)] = boostedCapacity
     modData[APPLIED_CAPACITY_PREFIX .. tostring(index)] = boostedCapacity
 
     debugLog(
@@ -163,8 +223,47 @@ local function boostContainer(object, container, index)
     return true
 end
 
+local function restoreContainer(object, container, index)
+    if not container then return false end
+
+    local modData = call(object, "getModData")
+    if not modData then return false end
+
+    local originalCapacity = tonumber(modData[ORIGINAL_CAPACITY_PREFIX .. tostring(index)])
+    if not originalCapacity or originalCapacity <= 0 then return false end
+
+    local currentCapacity = call(container, "getCapacity")
+    currentCapacity = tonumber(currentCapacity)
+
+    modData[OVERRIDE_CAPACITY_PREFIX .. tostring(index)] = nil
+    modData[APPLIED_CAPACITY_PREFIX .. tostring(index)] = nil
+
+    if currentCapacity and currentCapacity ~= originalCapacity then
+        call(container, "setCapacity", originalCapacity)
+        return true
+    end
+
+    return false
+end
+
+local function restoreObject(object)
+    if isExcludedWorldObject(object) then return 0 end
+
+    local count = containerCount(object)
+    if count <= 0 then return 0 end
+
+    local changed = 0
+    for index = 0, count - 1 do
+        if restoreContainer(object, containerAt(object, index), index) then
+            changed = changed + 1
+        end
+    end
+
+    return changed
+end
+
 local function boostObject(object)
-    if not option("Enabled") then return 0 end
+    if not option("Enabled") then return restoreObject(object) end
     if isExcludedWorldObject(object) then return 0 end
 
     local count = containerCount(object)
@@ -179,6 +278,74 @@ local function boostObject(object)
     end
 
     return changed
+end
+
+local function patchItemContainerMethods()
+    if methodsPatched then return end
+    if not (ItemContainer and ItemContainer.class) then return end
+
+    local patched = 0
+
+    if wrapMethod(ItemContainer.class, "getCapacity", function(original)
+        return function(self)
+            local capacity = overrideCapacityForContainer(self)
+            if capacity then return capacity end
+            return original(self)
+        end
+    end) then
+        patched = patched + 1
+    end
+
+    if wrapMethod(ItemContainer.class, "getEffectiveCapacity", function(original)
+        return function(self, character)
+            local capacity = overrideCapacityForContainer(self)
+            if not capacity then return original(self, character) end
+
+            local effectiveCapacity = capacity
+            local parent = call(self, "getParent")
+
+            if character and (not instanceof(parent, "IsoPlayer") or instanceof(parent, "IsoDeadBody")) then
+                local traits = character:getTraits()
+                local multiplier = traits:contains("Organized") and 1.3 or traits:contains("Disorganized") and 0.7
+                if multiplier then
+                    effectiveCapacity = math.max(effectiveCapacity * multiplier, capacity + (multiplier > 1 and 1 or 0))
+                end
+            end
+
+            return math.ceil(effectiveCapacity)
+        end
+    end) then
+        patched = patched + 1
+    end
+
+    if wrapMethod(ItemContainer.class, "hasRoomFor", function(original)
+        return function(self, character, item)
+            local capacity = overrideCapacityForContainer(self)
+            if not capacity then return original(self, character, item) end
+
+            if self:getType() == "ItemContainer" and type(item) ~= "number" and item and not self:isItemAllowed(item) then
+                return original(self, character, item)
+            end
+
+            local contentsWeight = self:getContentsWeight()
+            local effectiveCapacity = self:getEffectiveCapacity(character)
+
+            if type(item) == "number" then
+                return contentsWeight + item <= effectiveCapacity
+            end
+
+            if instanceof(item, "InventoryItem") then
+                return contentsWeight + item:getUnequippedWeight() <= effectiveCapacity
+            end
+
+            return original(self, character, item)
+        end
+    end) then
+        patched = patched + 1
+    end
+
+    methodsPatched = patched > 0
+    debugLog("Installed max-capacity method patches: " .. tostring(patched))
 end
 
 local function processObjectList(objects, seen)
@@ -197,7 +364,7 @@ local function processObjectList(objects, seen)
 end
 
 local function processSquare(square)
-    if not square or not option("Enabled") then return 0 end
+    if not square then return 0 end
 
     local seen = {}
     local changed = 0
@@ -216,6 +383,8 @@ local function onObjectAdded(object)
 end
 
 local function onGameStart()
+    patchItemContainerMethods()
+
     debugLog(
         "Initialized: Enabled=" .. tostring(option("Enabled")) ..
         ", CapacityMultiplier=" .. tostring(option("CapacityMultiplier")) ..
