@@ -3,6 +3,7 @@ CJSFurnitureStorageBoost = CJSFurnitureStorageBoost or {}
 local ORIGINAL_CAPACITY_PREFIX = "CJSFSB_OriginalCapacity_"
 local APPLIED_CAPACITY_PREFIX = "CJSFSB_AppliedCapacity_"
 local OVERRIDE_CAPACITY_PREFIX = "CJSFSB_OverrideCapacity_"
+local ITEM_CONTAINER_INDEX = "item"
 
 local defaults = {
     Enabled = true,
@@ -90,6 +91,77 @@ local function isExcludedContainerParent(parent)
     return false
 end
 
+local function hasValue(value)
+    return value ~= nil and value ~= false and tostring(value) ~= ""
+end
+
+local function containerItemFor(container, parent)
+    local item = call(container, "getContainingItem")
+    if item then return item end
+
+    if parent and instanceof(parent, "InventoryItem") then
+        return parent
+    end
+
+    if parent and instanceof(parent, "IsoWorldInventoryObject") then
+        return call(parent, "getItem")
+    end
+
+    return nil
+end
+
+local function itemContainer(item)
+    if not (item and instanceof(item, "InventoryContainer")) then return nil end
+
+    return call(item, "getItemContainer") or call(item, "getInventory")
+end
+
+local function itemScript(item)
+    local script = call(item, "getScriptItem")
+    if script then return script end
+
+    local fullType = call(item, "getFullType")
+    if fullType and ScriptManager and ScriptManager.instance then
+        return call(ScriptManager.instance, "getItem", fullType)
+    end
+
+    return nil
+end
+
+local function isWearableContainerItem(item)
+    if not item then return true end
+
+    if hasValue(call(item, "getBodyLocation")) then return true end
+    if hasValue(call(item, "canBeEquipped")) then return true end
+
+    local script = itemScript(item)
+    if hasValue(call(script, "getBodyLocation")) then return true end
+    if hasValue(call(script, "getCanBeEquipped")) then return true end
+
+    return false
+end
+
+local function shouldBoostContainerItem(item)
+    if not itemContainer(item) then return false end
+    if isWearableContainerItem(item) then return false end
+
+    return true
+end
+
+local function overrideCapacityForItem(item)
+    if not shouldBoostContainerItem(item) then return nil end
+
+    local modData = call(item, "getModData")
+    if not modData then return nil end
+
+    local capacity = tonumber(modData[OVERRIDE_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX])
+    if capacity and capacity > 0 then
+        return capacity
+    end
+
+    return nil
+end
+
 local function containerCount(object)
     local count = call(object, "getContainerCount")
     count = tonumber(count)
@@ -141,6 +213,9 @@ local function overrideCapacityForContainer(container)
     if not container then return nil end
 
     local parent = call(container, "getParent")
+    local itemCapacity = overrideCapacityForItem(containerItemFor(container, parent))
+    if itemCapacity then return itemCapacity end
+
     if not parent then return nil end
     if isExcludedWorldObject(parent) then return nil end
     if isExcludedContainerParent(parent) then return nil end
@@ -223,6 +298,43 @@ local function boostContainer(object, container, index)
     return true
 end
 
+local function boostContainerItem(item)
+    if not shouldBoostContainerItem(item) then return false end
+
+    local container = itemContainer(item)
+    local currentCapacity = call(container, "getCapacity")
+    currentCapacity = tonumber(currentCapacity)
+    if not currentCapacity or currentCapacity <= 0 then return false end
+
+    local modData = call(item, "getModData")
+    if not modData then return false end
+
+    local key = ORIGINAL_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX
+    local originalCapacity = tonumber(modData[key])
+    if not originalCapacity or originalCapacity <= 0 then
+        originalCapacity = currentCapacity
+        modData[key] = originalCapacity
+    end
+
+    local boostedCapacity = targetCapacity(originalCapacity)
+    local overrideKey = OVERRIDE_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX
+    local currentOverride = tonumber(modData[overrideKey])
+
+    if currentOverride == boostedCapacity then return false end
+
+    modData[overrideKey] = boostedCapacity
+    modData[APPLIED_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX] = boostedCapacity
+
+    debugLog(
+        "Boosted placed item " .. tostring(call(item, "getFullType") or item) ..
+        " capacity " .. tostring(currentCapacity) ..
+        " -> " .. tostring(boostedCapacity) ..
+        " (original " .. tostring(originalCapacity) .. ")"
+    )
+
+    return true
+end
+
 local function restoreContainer(object, container, index)
     if not container then return false end
 
@@ -246,7 +358,31 @@ local function restoreContainer(object, container, index)
     return false
 end
 
+local function restoreContainerItem(item)
+    local modData = call(item, "getModData")
+    if not modData then return false end
+
+    local originalCapacity = tonumber(modData[ORIGINAL_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX])
+    if not originalCapacity or originalCapacity <= 0 then return false end
+
+    modData[OVERRIDE_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX] = nil
+    modData[APPLIED_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX] = nil
+
+    return true
+end
+
+local function itemFromWorldInventoryObject(object)
+    if object and instanceof(object, "IsoWorldInventoryObject") then
+        return call(object, "getItem")
+    end
+
+    return nil
+end
+
 local function restoreObject(object)
+    local item = itemFromWorldInventoryObject(object)
+    if item then return restoreContainerItem(item) and 1 or 0 end
+
     if isExcludedWorldObject(object) then return 0 end
 
     local count = containerCount(object)
@@ -263,6 +399,12 @@ local function restoreObject(object)
 end
 
 local function boostObject(object)
+    local item = itemFromWorldInventoryObject(object)
+    if item then
+        if not option("Enabled") then return restoreContainerItem(item) and 1 or 0 end
+        return boostContainerItem(item) and 1 or 0
+    end
+
     if not option("Enabled") then return restoreObject(object) end
     if isExcludedWorldObject(object) then return 0 end
 
@@ -370,6 +512,7 @@ local function processSquare(square)
     local changed = 0
     changed = changed + processObjectList(call(square, "getObjects"), seen)
     changed = changed + processObjectList(call(square, "getSpecialObjects"), seen)
+    changed = changed + processObjectList(call(square, "getWorldObjects"), seen)
 
     return changed
 end
