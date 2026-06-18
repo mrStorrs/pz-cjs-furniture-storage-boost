@@ -8,24 +8,52 @@ option CJSFurnitureStorageBoost.Enabled
     translation = CJSFurnitureStorageBoost_Enabled,
 }
 
-option CJSFurnitureStorageBoost.CapacityMultiplier
+option CJSFurnitureStorageBoost.StackableCapacity
 {
     type = integer,
-    min = 100,
+    min = 1,
+    max = 9999,
+    default = 100,
+    page = CJSFurnitureStorageBoost,
+    translation = CJSFurnitureStorageBoost_StackableCapacity,
+}
+
+option CJSFurnitureStorageBoost.TallCapacity
+{
+    type = integer,
+    min = 1,
+    max = 9999,
+    default = 300,
+    page = CJSFurnitureStorageBoost,
+    translation = CJSFurnitureStorageBoost_TallCapacity,
+}
+
+option CJSFurnitureStorageBoost.StandardCapacity
+{
+    type = integer,
+    min = 1,
+    max = 9999,
+    default = 150,
+    page = CJSFurnitureStorageBoost,
+    translation = CJSFurnitureStorageBoost_StandardCapacity,
+}
+
+option CJSFurnitureStorageBoost.VehicleTrunkMultiplier
+{
+    type = integer,
+    min = 1,
     max = 1000,
     default = 200,
     page = CJSFurnitureStorageBoost,
-    translation = CJSFurnitureStorageBoost_CapacityMultiplier,
+    translation = CJSFurnitureStorageBoost_VehicleTrunkMultiplier,
 }
 
-option CJSFurnitureStorageBoost.MaxCapacity
+option CJSFurnitureStorageBoost.CapacityOverrides
 {
-    type = integer,
-    min = 0,
-    max = 9999,
-    default = 0,
+    type = string,
+    default = ,
     page = CJSFurnitureStorageBoost,
-    translation = CJSFurnitureStorageBoost_MaxCapacity,
+    translation = CJSFurnitureStorageBoost_CapacityOverrides,
 }
 
 option CJSFurnitureStorageBoost.Debug

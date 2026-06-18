@@ -1,14 +1,30 @@
 # CJS Furniture Storage Boost
 
-Project Zomboid B42 mod that increases storage capacity for world furniture containers and placed box/case-style container items.
+Project Zomboid B42 mod that normalizes storage capacity for world furniture containers and placed box/case-style container items, while optionally scaling vehicle trunks by multiplier.
 
 It does not alter wearable inventory containers such as backpacks, clothing, vests, satchels, or fanny packs. Placed non-wearable container items such as ammo boxes, toolboxes, tackle boxes, and cases can keep their boosted capacity after being picked up or held in-hand.
 
-The mod includes a small max-capacity override for `ItemContainer:getCapacity()`, `getEffectiveCapacity()`, and `hasRoomFor()`. This follows the same core approach as JB Max Capacity Override, but keys capacity by each furniture object's or placed item container's own mod data instead of making a global container-type override.
+The mod includes a small capacity override for `ItemContainer:getCapacity()`, `getEffectiveCapacity()`, and `hasRoomFor()`. This follows the same core approach as JB Max Capacity Override, but keys capacity by each furniture object's or placed item container's own mod data instead of making a global container-type override.
+
+Default capacity tiers:
+
+- Stackable furniture containers: `100`.
+- Tall non-stackable furniture containers: `300`.
+- Non-stackable, non-tall furniture containers and placed non-wearable item containers: `150`.
+- Vehicle trunks and trailer trunks: their vanilla capacity multiplied by `Vehicle Trunk Multiplier` so small and large vehicles stay different.
 
 ## Sandbox Options
 
 - `Enabled`: turns the boost on or off.
-- `Capacity Multiplier`: percent of original capacity. Default `200` means double capacity.
-- `Maximum Capacity`: optional post-multiplier cap. `0` means no cap.
+- `Stackable Furniture Capacity`: capacity for stackable furniture containers.
+- `Tall Furniture Capacity`: capacity for tall non-stackable furniture containers.
+- `Standard Container Capacity`: capacity for non-stackable, non-tall furniture containers and placed non-wearable item containers.
+- `Vehicle Trunk Multiplier`: percent of each vehicle trunk or trailer trunk's vanilla capacity. Default `200`. `100` keeps vanilla size.
+- `Capacity Overrides`: comma-delimited `key=value` entries for individual overrides.
 - `Debug Logging`: prints capacity changes to the console.
+
+Override keys can be a container type, sprite name, moveable name, item full type, item type, item name, or vehicle part id/type. Example:
+
+```text
+Base.Toolbox=75,location_shop_generic_01_20=250,Crate=125,TruckBed=180
+```

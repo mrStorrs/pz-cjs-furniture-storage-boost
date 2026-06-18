@@ -2,13 +2,22 @@ Sandbox_EN = {
     Sandbox_CJSFurnitureStorageBoost = "CJS Furniture Storage Boost",
 
     Sandbox_CJSFurnitureStorageBoost_Enabled = "Enabled",
-    Sandbox_CJSFurnitureStorageBoost_Enabled_tooltip = "Boosts capacity for world furniture containers and placed non-wearable container items.",
+    Sandbox_CJSFurnitureStorageBoost_Enabled_tooltip = "Normalizes furniture and placed container-item capacity, and can also scale vehicle trunks.",
 
-    Sandbox_CJSFurnitureStorageBoost_CapacityMultiplier = "Capacity Multiplier",
-    Sandbox_CJSFurnitureStorageBoost_CapacityMultiplier_tooltip = "Percent of the original container capacity. 200 means double capacity.",
+    Sandbox_CJSFurnitureStorageBoost_StackableCapacity = "Stackable Furniture Capacity",
+    Sandbox_CJSFurnitureStorageBoost_StackableCapacity_tooltip = "Capacity for stackable furniture containers.",
 
-    Sandbox_CJSFurnitureStorageBoost_MaxCapacity = "Maximum Capacity",
-    Sandbox_CJSFurnitureStorageBoost_MaxCapacity_tooltip = "Optional cap after the multiplier is applied. Use 0 for no cap. This will not reduce containers below their original capacity.",
+    Sandbox_CJSFurnitureStorageBoost_TallCapacity = "Tall Furniture Capacity",
+    Sandbox_CJSFurnitureStorageBoost_TallCapacity_tooltip = "Capacity for tall non-stackable furniture containers.",
+
+    Sandbox_CJSFurnitureStorageBoost_StandardCapacity = "Standard Container Capacity",
+    Sandbox_CJSFurnitureStorageBoost_StandardCapacity_tooltip = "Capacity for non-stackable, non-tall furniture containers and placed non-wearable container items.",
+
+    Sandbox_CJSFurnitureStorageBoost_VehicleTrunkMultiplier = "Vehicle Trunk Multiplier",
+    Sandbox_CJSFurnitureStorageBoost_VehicleTrunkMultiplier_tooltip = "Percent of each vehicle trunk or trailer trunk's vanilla capacity. 100 keeps vanilla size.",
+
+    Sandbox_CJSFurnitureStorageBoost_CapacityOverrides = "Capacity Overrides",
+    Sandbox_CJSFurnitureStorageBoost_CapacityOverrides_tooltip = "Comma-delimited key=value overrides. Keys can be container type, sprite name, moveable name, item full type, item type, item name, or vehicle part id/type.",
 
     Sandbox_CJSFurnitureStorageBoost_Debug = "Debug Logging",
     Sandbox_CJSFurnitureStorageBoost_Debug_tooltip = "Prints capacity changes to the console.",

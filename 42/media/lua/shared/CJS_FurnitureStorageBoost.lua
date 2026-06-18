@@ -7,13 +7,18 @@ local ITEM_CONTAINER_INDEX = "item"
 
 local defaults = {
     Enabled = true,
-    CapacityMultiplier = 200,
-    MaxCapacity = 0,
+    StackableCapacity = 100,
+    TallCapacity = 300,
+    StandardCapacity = 150,
+    VehicleTrunkMultiplier = 200,
+    CapacityOverrides = "",
     Debug = false,
 }
 
 local unpackArgs = unpack or table.unpack
 local methodsPatched = false
+local capacityOverrideCacheRaw = nil
+local capacityOverrideCache = nil
 
 local function option(key)
     local vars = SandboxVars and SandboxVars.CJSFurnitureStorageBoost
@@ -33,16 +38,50 @@ local function safeNumber(value, fallback)
     return value
 end
 
-local function capacityMultiplier()
-    local percent = safeNumber(option("CapacityMultiplier"), defaults.CapacityMultiplier)
-    if percent < 100 then percent = 100 end
+local function capacityOption(key)
+    local value = math.floor(safeNumber(option(key), defaults[key]))
+    if value < 1 then return 1 end
+    return value
+end
+
+local function capacityMultiplierOption(key)
+    local percent = math.floor(safeNumber(option(key), defaults[key]))
+    if percent < 1 then percent = 1 end
     return percent / 100
 end
 
-local function maxCapacity()
-    local value = math.floor(safeNumber(option("MaxCapacity"), defaults.MaxCapacity))
-    if value < 0 then return 0 end
-    return value
+local function trim(value)
+    return tostring(value or ""):match("^%s*(.-)%s*$")
+end
+
+local function normalizedKey(value)
+    value = trim(value)
+    if value == "" then return nil end
+    return string.lower(value)
+end
+
+local function capacityOverrides()
+    local raw = tostring(option("CapacityOverrides") or "")
+    if capacityOverrideCache and capacityOverrideCacheRaw == raw then
+        return capacityOverrideCache
+    end
+
+    local overrides = {}
+    for entry in string.gmatch(raw, "[^,]+") do
+        local key, capacity = string.match(entry, "^%s*([^=:]+)%s*[=:]%s*(%d+)%s*$")
+        key = normalizedKey(key)
+        capacity = tonumber(capacity)
+
+        if key and capacity and capacity > 0 then
+            overrides[key] = math.floor(capacity)
+        else
+            debugLog("Ignored invalid capacity override entry: " .. tostring(entry))
+        end
+    end
+
+    capacityOverrideCacheRaw = raw
+    capacityOverrideCache = overrides
+    return overrides
 end
 
 local function call(object, methodName, ...)
@@ -193,6 +232,24 @@ local function containerLabel(container, index)
     return tostring(index)
 end
 
+local function addKey(keys, value)
+    if hasValue(value) then
+        keys[#keys + 1] = tostring(value)
+    end
+end
+
+local function capacityOverrideForKeys(keys)
+    local overrides = capacityOverrides()
+    for _, key in ipairs(keys) do
+        local capacity = overrides[normalizedKey(key)]
+        if capacity then
+            return capacity, "override:" .. tostring(key)
+        end
+    end
+
+    return nil
+end
+
 local function matchingContainerIndex(parent, container)
     if not (parent and container) then return nil end
 
@@ -206,6 +263,155 @@ local function matchingContainerIndex(parent, container)
     end
 
     return nil
+end
+
+local function objectSprite(object)
+    return call(object, "getSprite")
+end
+
+local function objectSpriteName(object)
+    local sprite = objectSprite(object)
+    return call(sprite, "getName")
+end
+
+local function objectProperties(object)
+    local sprite = objectSprite(object)
+    return call(sprite, "getProperties") or call(object, "getProperties")
+end
+
+local function objectPropertyValue(object, key)
+    return call(objectProperties(object), "Val", key)
+end
+
+local function objectPropertyIs(object, key)
+    return call(objectProperties(object), "Is", key) == true
+end
+
+local function objectSpriteGrid(object)
+    local sprite = objectSprite(object)
+    return call(sprite, "getSpriteGrid")
+end
+
+local function spriteGridCount(spriteGrid)
+    local count = tonumber(call(spriteGrid, "getSpriteCount"))
+    if count and count > 0 then return math.floor(count) end
+
+    local width = tonumber(call(spriteGrid, "getWidth"))
+    local height = tonumber(call(spriteGrid, "getHeight"))
+    if width and height and width > 0 and height > 0 then
+        return math.floor(width * height)
+    end
+
+    return 0
+end
+
+local function objectIsStackable(object)
+    return objectPropertyIs(object, "IsStackable")
+end
+
+local function objectBlocksFullPlacement(object)
+    if not objectPropertyIs(object, "BlocksPlacement") then return false end
+    if objectPropertyIs(object, "IsLow") then return false end
+    if objectPropertyIs(object, "IsTable") then return false end
+    if objectPropertyIs(object, "IsTableTop") then return false end
+
+    return true
+end
+
+local function objectIsTall(object)
+    if objectPropertyIs(object, "IsHigh") then return true end
+    if objectBlocksFullPlacement(object) then return true end
+
+    local gridCount = spriteGridCount(objectSpriteGrid(object))
+    return gridCount >= 3
+end
+
+local function capacityTierForObject(object)
+    if objectIsStackable(object) then
+        return "stackable", "StackableCapacity"
+    end
+
+    if objectIsTall(object) then
+        return "tall", "TallCapacity"
+    end
+
+    return "standard", "StandardCapacity"
+end
+
+local function targetCapacityForObject(object, container)
+    local keys = {}
+    local groupName = objectPropertyValue(object, "GroupName")
+    local customName = objectPropertyValue(object, "CustomName")
+
+    addKey(keys, call(container, "getType"))
+    addKey(keys, objectSpriteName(object))
+    addKey(keys, call(object, "getName"))
+    addKey(keys, customName)
+
+    if hasValue(groupName) and hasValue(customName) then
+        addKey(keys, tostring(groupName) .. " " .. tostring(customName))
+    end
+
+    local overrideCapacity, overrideTier = capacityOverrideForKeys(keys)
+    if overrideCapacity then return overrideCapacity, overrideTier end
+
+    local tier, key = capacityTierForObject(object)
+    return capacityOption(key), tier
+end
+
+local function targetCapacityForItem(item)
+    local keys = {}
+    addKey(keys, call(item, "getFullType"))
+    addKey(keys, call(item, "getType"))
+    addKey(keys, call(item, "getName"))
+
+    local overrideCapacity, overrideTier = capacityOverrideForKeys(keys)
+    if overrideCapacity then return overrideCapacity, overrideTier end
+
+    return capacityOption("StandardCapacity"), "standard-item"
+end
+
+local function vehicleTrunkPart(container)
+    local vehiclePart = call(container, "getVehiclePart")
+    if vehiclePart and call(vehiclePart, "isVehicleTrunk") == true then
+        return vehiclePart
+    end
+
+    return nil
+end
+
+local function vehicleTrunkOverrideCapacity(container)
+    if not option("Enabled") then return nil end
+
+    local vehiclePart = vehicleTrunkPart(container)
+    if not vehiclePart then return nil end
+
+    local keys = {}
+    local inventoryItem = call(vehiclePart, "getInventoryItem")
+
+    addKey(keys, call(vehiclePart, "getId"))
+    addKey(keys, call(vehiclePart, "getType"))
+    addKey(keys, call(inventoryItem, "getFullType"))
+    addKey(keys, call(inventoryItem, "getType"))
+    addKey(keys, call(inventoryItem, "getName"))
+    addKey(keys, call(container, "getType"))
+
+    return capacityOverrideForKeys(keys)
+end
+
+local function targetCapacityForVehicleTrunk(container, originalCapacity)
+    local overrideCapacity, overrideTier = vehicleTrunkOverrideCapacity(container)
+    if overrideCapacity then return overrideCapacity, overrideTier end
+
+    if not vehicleTrunkPart(container) then return nil end
+
+    local multiplier = capacityMultiplierOption("VehicleTrunkMultiplier")
+    if multiplier == 1 then return nil end
+
+    originalCapacity = tonumber(originalCapacity)
+    if not originalCapacity or originalCapacity <= 0 then return nil end
+
+    return math.max(1, math.floor((originalCapacity * multiplier) + 0.5)), "vehicle-trunk"
 end
 
 local function overrideCapacityForContainer(container)
@@ -232,21 +438,6 @@ local function overrideCapacityForContainer(container)
     end
 
     return nil
-end
-
-local function targetCapacity(originalCapacity)
-    local target = math.floor((originalCapacity * capacityMultiplier()) + 0.5)
-    local cap = maxCapacity()
-
-    if cap > 0 and target > cap then
-        target = cap
-    end
-
-    if target < originalCapacity then
-        target = originalCapacity
-    end
-
-    return target
 end
 
 local function shouldBoostContainer(object, container)
@@ -276,14 +467,10 @@ local function boostContainer(object, container, index)
         modData[key] = originalCapacity
     end
 
-    local boostedCapacity = targetCapacity(originalCapacity)
+    local boostedCapacity, tier = targetCapacityForObject(object, container)
     local currentOverride = tonumber(modData[OVERRIDE_CAPACITY_PREFIX .. tostring(index)])
 
     if boostedCapacity == currentCapacity and currentOverride == boostedCapacity then return false end
-
-    if boostedCapacity ~= currentCapacity then
-        call(container, "setCapacity", boostedCapacity)
-    end
 
     modData[OVERRIDE_CAPACITY_PREFIX .. tostring(index)] = boostedCapacity
     modData[APPLIED_CAPACITY_PREFIX .. tostring(index)] = boostedCapacity
@@ -292,7 +479,9 @@ local function boostContainer(object, container, index)
         "Boosted " .. containerLabel(container, index) ..
         " capacity " .. tostring(currentCapacity) ..
         " -> " .. tostring(boostedCapacity) ..
-        " (original " .. tostring(originalCapacity) .. ")"
+        " (original " .. tostring(originalCapacity) ..
+        ", tier " .. tostring(tier) ..
+        ", sprite " .. tostring(objectSpriteName(object)) .. ")"
     )
 
     return true
@@ -316,7 +505,7 @@ local function boostContainerItem(item)
         modData[key] = originalCapacity
     end
 
-    local boostedCapacity = targetCapacity(originalCapacity)
+    local boostedCapacity, tier = targetCapacityForItem(item)
     local overrideKey = OVERRIDE_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX
     local currentOverride = tonumber(modData[overrideKey])
 
@@ -329,7 +518,8 @@ local function boostContainerItem(item)
         "Boosted placed item " .. tostring(call(item, "getFullType") or item) ..
         " capacity " .. tostring(currentCapacity) ..
         " -> " .. tostring(boostedCapacity) ..
-        " (original " .. tostring(originalCapacity) .. ")"
+        " (original " .. tostring(originalCapacity) ..
+        ", tier " .. tostring(tier) .. ")"
     )
 
     return true
@@ -422,6 +612,21 @@ local function boostObject(object)
     return changed
 end
 
+local function effectiveCapacityForCharacter(container, character, capacity)
+    local effectiveCapacity = capacity
+    local parent = call(container, "getParent")
+
+    if character and (not instanceof(parent, "IsoPlayer") or instanceof(parent, "IsoDeadBody")) then
+        local traits = character:getTraits()
+        local multiplier = traits:contains("Organized") and 1.3 or traits:contains("Disorganized") and 0.7
+        if multiplier then
+            effectiveCapacity = math.max(effectiveCapacity * multiplier, capacity + (multiplier > 1 and 1 or 0))
+        end
+    end
+
+    return math.ceil(effectiveCapacity)
+end
+
 local function patchItemContainerMethods()
     if methodsPatched then return end
     if not (ItemContainer and ItemContainer.class) then return end
@@ -432,7 +637,12 @@ local function patchItemContainerMethods()
         return function(self)
             local capacity = overrideCapacityForContainer(self)
             if capacity then return capacity end
-            return original(self)
+
+            local originalCapacity = original(self)
+            capacity = targetCapacityForVehicleTrunk(self, originalCapacity)
+            if capacity then return capacity end
+
+            return originalCapacity
         end
     end) then
         patched = patched + 1
@@ -441,20 +651,25 @@ local function patchItemContainerMethods()
     if wrapMethod(ItemContainer.class, "getEffectiveCapacity", function(original)
         return function(self, character)
             local capacity = overrideCapacityForContainer(self)
-            if not capacity then return original(self, character) end
+            if not capacity then
+                capacity = vehicleTrunkOverrideCapacity(self)
+            end
+            if capacity then
+                return effectiveCapacityForCharacter(self, character, capacity)
+            end
 
-            local effectiveCapacity = capacity
-            local parent = call(self, "getParent")
-
-            if character and (not instanceof(parent, "IsoPlayer") or instanceof(parent, "IsoDeadBody")) then
-                local traits = character:getTraits()
-                local multiplier = traits:contains("Organized") and 1.3 or traits:contains("Disorganized") and 0.7
-                if multiplier then
-                    effectiveCapacity = math.max(effectiveCapacity * multiplier, capacity + (multiplier > 1 and 1 or 0))
+            if vehicleTrunkPart(self) then
+                local multiplier = capacityMultiplierOption("VehicleTrunkMultiplier")
+                if multiplier ~= 1 then
+                    local vanillaCapacity = original(self, character)
+                    vanillaCapacity = tonumber(vanillaCapacity)
+                    if vanillaCapacity then
+                        return math.max(1, math.ceil(vanillaCapacity * multiplier))
+                    end
                 end
             end
 
-            return math.ceil(effectiveCapacity)
+            return original(self, character)
         end
     end) then
         patched = patched + 1
@@ -463,6 +678,15 @@ local function patchItemContainerMethods()
     if wrapMethod(ItemContainer.class, "hasRoomFor", function(original)
         return function(self, character, item)
             local capacity = overrideCapacityForContainer(self)
+            if not capacity then
+                capacity = vehicleTrunkOverrideCapacity(self)
+            end
+            if not capacity and vehicleTrunkPart(self) then
+                local multiplier = capacityMultiplierOption("VehicleTrunkMultiplier")
+                if multiplier ~= 1 then
+                    capacity = 1
+                end
+            end
             if not capacity then return original(self, character, item) end
 
             if self:getType() == "ItemContainer" and type(item) ~= "number" and item and not self:isItemAllowed(item) then
@@ -530,8 +754,11 @@ local function onGameStart()
 
     debugLog(
         "Initialized: Enabled=" .. tostring(option("Enabled")) ..
-        ", CapacityMultiplier=" .. tostring(option("CapacityMultiplier")) ..
-        ", MaxCapacity=" .. tostring(option("MaxCapacity"))
+        ", StackableCapacity=" .. tostring(option("StackableCapacity")) ..
+        ", TallCapacity=" .. tostring(option("TallCapacity")) ..
+        ", StandardCapacity=" .. tostring(option("StandardCapacity")) ..
+        ", VehicleTrunkMultiplier=" .. tostring(option("VehicleTrunkMultiplier")) ..
+        ", CapacityOverrides=" .. tostring(option("CapacityOverrides"))
     )
 end
 

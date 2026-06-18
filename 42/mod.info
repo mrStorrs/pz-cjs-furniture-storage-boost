@@ -1,5 +1,5 @@
 name=CJS Furniture Storage Boost
 id=cjsFurnitureStorageBoost
-description=Increases storage capacity for world furniture containers and placed non-wearable container items.
+description=Normalizes furniture storage and placed container items, with an optional vehicle trunk multiplier.
 poster=poster.png
 author=CJ Storrs
