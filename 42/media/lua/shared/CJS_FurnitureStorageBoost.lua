@@ -613,14 +613,10 @@ local function boostObject(object)
 end
 
 local function characterHasTrait(character, trait)
-    if not character then return false end
+    if not character or not trait then return false end
+    if not instanceof(character, "IsoGameCharacter") then return false end
 
-    local ok, hasTrait = pcall(function()
-        local traits = character:getTraits()
-        return traits and traits:contains(trait)
-    end)
-
-    return ok and hasTrait == true
+    return character:HasTrait(trait) == true
 end
 
 local function effectiveCapacityForCharacter(container, character, capacity)
