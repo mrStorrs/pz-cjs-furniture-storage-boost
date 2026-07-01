@@ -612,13 +612,24 @@ local function boostObject(object)
     return changed
 end
 
+local function characterHasTrait(character, trait)
+    if not character then return false end
+
+    local ok, hasTrait = pcall(function()
+        local traits = character:getTraits()
+        return traits and traits:contains(trait)
+    end)
+
+    return ok and hasTrait == true
+end
+
 local function effectiveCapacityForCharacter(container, character, capacity)
     local effectiveCapacity = capacity
     local parent = call(container, "getParent")
 
     if character and (not instanceof(parent, "IsoPlayer") or instanceof(parent, "IsoDeadBody")) then
-        local traits = character:getTraits()
-        local multiplier = traits:contains("Organized") and 1.3 or traits:contains("Disorganized") and 0.7
+        local multiplier = characterHasTrait(character, "Organized") and 1.3
+            or characterHasTrait(character, "Disorganized") and 0.7
         if multiplier then
             effectiveCapacity = math.max(effectiveCapacity * multiplier, capacity + (multiplier > 1 and 1 or 0))
         end
