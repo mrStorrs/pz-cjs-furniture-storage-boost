@@ -612,11 +612,21 @@ local function boostObject(object)
     return changed
 end
 
+local function traitByName(trait)
+    if not CharacterTrait then return nil end
+    if trait == "Organized" then return CharacterTrait.ORGANIZED end
+    if trait == "Disorganized" then return CharacterTrait.DISORGANIZED end
+    return nil
+end
+
 local function characterHasTrait(character, trait)
     if not character or not trait then return false end
     if not instanceof(character, "IsoGameCharacter") then return false end
 
-    return character:HasTrait(trait) == true
+    local characterTrait = traitByName(trait)
+    if not characterTrait then return false end
+
+    return character:hasTrait(characterTrait) == true
 end
 
 local function effectiveCapacityForCharacter(container, character, capacity)
