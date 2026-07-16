@@ -8,7 +8,7 @@ Sandbox_EN = {
     Sandbox_CJSFurnitureStorageBoost_StackableCapacity_tooltip = "Capacity for stackable furniture containers.",
 
     Sandbox_CJSFurnitureStorageBoost_TallCapacity = "Tall Furniture Capacity",
-    Sandbox_CJSFurnitureStorageBoost_TallCapacity_tooltip = "Capacity for tall non-stackable furniture containers.",
+    Sandbox_CJSFurnitureStorageBoost_TallCapacity_tooltip = "Capacity for tall or full-height non-stackable furniture containers such as full-height cabinets, bookcases, and lockers.",
 
     Sandbox_CJSFurnitureStorageBoost_StandardCapacity = "Standard Container Capacity",
     Sandbox_CJSFurnitureStorageBoost_StandardCapacity_tooltip = "Capacity for non-stackable, non-tall furniture containers and non-wearable container items, whether placed, held, or stored.",

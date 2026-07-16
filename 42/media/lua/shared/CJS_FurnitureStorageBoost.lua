@@ -282,11 +282,17 @@ local function objectProperties(object)
 end
 
 local function objectPropertyValue(object, key)
-    return call(objectProperties(object), "Val", key)
+    local properties = objectProperties(object)
+    if not properties then return nil end
+
+    return properties:get(key)
 end
 
 local function objectPropertyIs(object, key)
-    return call(objectProperties(object), "Is", key) == true
+    local properties = objectProperties(object)
+    if not properties then return false end
+
+    return properties:has(key) == true
 end
 
 local function objectSpriteGrid(object)

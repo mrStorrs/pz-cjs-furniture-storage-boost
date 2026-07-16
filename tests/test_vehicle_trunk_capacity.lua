@@ -195,6 +195,82 @@ local function newContainerItem(fullType, capacity, wearable)
     })
 end
 
+local function newWorldContainer(spriteName, propertyValues, capacity, spriteGridCount)
+    local properties = {
+        _values = propertyValues or {},
+    }
+
+    function properties:has(key)
+        return self._values[key] ~= nil and self._values[key] ~= false
+    end
+
+    function properties:get(key)
+        return self._values[key]
+    end
+
+    local spriteGrid
+    if spriteGridCount then
+        spriteGrid = {}
+
+        function spriteGrid:getSpriteCount()
+            return spriteGridCount
+        end
+    end
+
+    local sprite = {}
+
+    function sprite:getName()
+        return spriteName
+    end
+
+    function sprite:getProperties()
+        return properties
+    end
+
+    function sprite:getSpriteGrid()
+        return spriteGrid
+    end
+
+    local object = {
+        _class = "IsoObject",
+        _modData = {},
+    }
+    local container = setmetatable({
+        _capacity = capacity or 50,
+        _contentsWeight = 0,
+        _type = "furniture",
+        _parent = object,
+    }, {
+        __index = methods,
+    })
+
+    function object:getContainerCount()
+        return 1
+    end
+
+    function object:getContainerByIndex(index)
+        return index == 0 and container or nil
+    end
+
+    function object:getContainer()
+        return container
+    end
+
+    function object:getSprite()
+        return sprite
+    end
+
+    function object:getName()
+        return nil
+    end
+
+    function object:getModData()
+        return self._modData
+    end
+
+    return object, container
+end
+
 assert(loadfile("42/media/lua/shared/CJS_FurnitureStorageBoost.lua"))()
 assert(callbacks.OnGameStart, "OnGameStart callback was not registered")
 callbacks.OnGameStart()
@@ -229,6 +305,64 @@ assertEqual(50, ordinaryContainer:getCapacity(), "non-vehicle container keeps va
 assertEqual(65, ordinaryContainer:getEffectiveCapacity(organized), "non-vehicle container keeps vanilla trait behavior")
 assertEqual(true, ordinaryContainer:hasRoomFor(nil, 50), "non-vehicle container keeps vanilla room check")
 assertEqual(false, ordinaryContainer:hasRoomFor(nil, 51), "non-vehicle container keeps vanilla room limit")
+
+local cabinet, cabinetContainer = newWorldContainer(
+    "fixtures_cabinets_01_0",
+    { BlocksPlacement = true, GroupName = "Furniture", CustomName = "Cabinet" }
+)
+cabinet._modData.CJSFSB_OverrideCapacity_0 = 150
+cabinet._modData.CJSFSB_OriginalCapacity_0 = 50
+cabinet._modData.CJSFSB_AppliedCapacity_0 = 150
+callbacks.OnObjectAdded(cabinet)
+assertEqual(300, cabinetContainer:getCapacity(), "full-space cabinet is reclassified from 150 to tall capacity")
+
+local bookcase, bookcaseContainer = newWorldContainer(
+    "location_business_office_generic_01_40",
+    { IsHigh = true, GroupName = "Furniture", CustomName = "Bookcase" }
+)
+callbacks.OnObjectAdded(bookcase)
+assertEqual(300, bookcaseContainer:getCapacity(), "high bookcase receives tall capacity")
+
+local locker, lockerContainer = newWorldContainer(
+    "location_community_school_01_20",
+    { BlocksPlacement = true, GroupName = "Furniture", CustomName = "Locker" }
+)
+callbacks.OnObjectAdded(locker)
+assertEqual(300, lockerContainer:getCapacity(), "full-space locker receives tall capacity")
+
+local counter, counterContainer = newWorldContainer(
+    "fixtures_counters_01_0",
+    { BlocksPlacement = true, IsLow = true }
+)
+callbacks.OnObjectAdded(counter)
+assertEqual(150, counterContainer:getCapacity(), "low counter remains standard capacity")
+
+local tableObject, tableContainer = newWorldContainer(
+    "furniture_tables_low_01_0",
+    { BlocksPlacement = true, IsTable = true }
+)
+callbacks.OnObjectAdded(tableObject)
+assertEqual(150, tableContainer:getCapacity(), "table remains standard capacity")
+
+local stackableCrate, stackableContainer = newWorldContainer(
+    "fixtures_storage_01_0",
+    { BlocksPlacement = true, IsStackable = true }
+)
+callbacks.OnObjectAdded(stackableCrate)
+assertEqual(100, stackableContainer:getCapacity(), "stackable crate keeps stackable capacity")
+
+local multiTileObject, multiTileContainer = newWorldContainer("fixtures_storage_01_8", {}, 50, 3)
+callbacks.OnObjectAdded(multiTileObject)
+assertEqual(300, multiTileContainer:getCapacity(), "three-part furniture keeps tall fallback capacity")
+
+SandboxVars.CJSFurnitureStorageBoost.CapacityOverrides = "Furniture Cabinet=275"
+local namedCabinet, namedCabinetContainer = newWorldContainer(
+    "fixtures_cabinets_01_4",
+    { BlocksPlacement = true, GroupName = "Furniture", CustomName = "Cabinet" }
+)
+callbacks.OnObjectAdded(namedCabinet)
+assertEqual(275, namedCabinetContainer:getCapacity(), "group and custom name capacity override is applied")
+SandboxVars.CJSFurnitureStorageBoost.CapacityOverrides = ""
 
 local _, saucedCartContainer = newContainerItem("SaucedCarts.ShoppingCart", 49, false)
 assertEqual(150, saucedCartContainer:getCapacity(), "unprocessed Sauced-style cart receives standard capacity")
