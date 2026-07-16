@@ -38,6 +38,16 @@ option CJSFurnitureStorageBoost.StandardCapacity
     translation = CJSFurnitureStorageBoost_StandardCapacity,
 }
 
+option CJSFurnitureStorageBoost.VehicleTrunkMinimumCapacity
+{
+    type = integer,
+    min = 1,
+    max = 9999,
+    default = 150,
+    page = CJSFurnitureStorageBoost,
+    translation = CJSFurnitureStorageBoost_VehicleTrunkMinimumCapacity,
+}
+
 option CJSFurnitureStorageBoost.VehicleTrunkMultiplier
 {
     type = integer,

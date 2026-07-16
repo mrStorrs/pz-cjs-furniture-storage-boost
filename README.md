@@ -1,6 +1,6 @@
 # CJS Furniture Storage Boost
 
-Project Zomboid B42 mod that normalizes storage capacity for world furniture containers and placed box/case-style container items, while optionally scaling vehicle trunks by multiplier.
+Project Zomboid B42 mod that normalizes storage capacity for world furniture containers, placed box/case-style container items, and vehicle trunks.
 
 It does not alter wearable inventory containers such as backpacks, clothing, vests, satchels, or fanny packs. Placed non-wearable container items such as ammo boxes, toolboxes, tackle boxes, and cases can keep their boosted capacity after being picked up or held in-hand.
 
@@ -11,7 +11,7 @@ Default capacity tiers:
 - Stackable furniture containers: `100`.
 - Tall non-stackable furniture containers: `300`.
 - Non-stackable, non-tall furniture containers and placed non-wearable item containers: `150`.
-- Vehicle trunks and trailer trunks: their vanilla capacity multiplied by `Vehicle Trunk Multiplier` so small and large vehicles stay different.
+- Vehicle trunks and trailer trunks: their vanilla capacity multiplied by `Vehicle Trunk Multiplier`, with a minimum base capacity of `150` after scaling.
 
 ## Sandbox Options
 
@@ -19,7 +19,8 @@ Default capacity tiers:
 - `Stackable Furniture Capacity`: capacity for stackable furniture containers.
 - `Tall Furniture Capacity`: capacity for tall non-stackable furniture containers.
 - `Standard Container Capacity`: capacity for non-stackable, non-tall furniture containers and placed non-wearable item containers.
-- `Vehicle Trunk Multiplier`: percent of each vehicle trunk or trailer trunk's vanilla capacity. Default `200`. `100` keeps vanilla size.
+- `Minimum Vehicle Trunk Capacity`: minimum base capacity after the trunk multiplier and before Organized/Disorganized capacity changes. Default `150`.
+- `Vehicle Trunk Multiplier`: percent of each vehicle trunk or trailer trunk's vanilla capacity. Default `200`. `100` disables scaling, but the minimum trunk capacity still applies.
 - `Capacity Overrides`: comma-delimited `key=value` entries for individual overrides.
 - `Debug Logging`: prints capacity changes to the console.
 

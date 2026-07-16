@@ -10,6 +10,7 @@ local defaults = {
     StackableCapacity = 100,
     TallCapacity = 300,
     StandardCapacity = 150,
+    VehicleTrunkMinimumCapacity = 150,
     VehicleTrunkMultiplier = 200,
     CapacityOverrides = "",
     Debug = false,
@@ -17,6 +18,7 @@ local defaults = {
 
 local unpackArgs = unpack or table.unpack
 local methodsPatched = false
+local originalGetCapacityMethod = nil
 local capacityOverrideCacheRaw = nil
 local capacityOverrideCache = nil
 
@@ -400,18 +402,23 @@ local function vehicleTrunkOverrideCapacity(container)
 end
 
 local function targetCapacityForVehicleTrunk(container, originalCapacity)
+    if not option("Enabled") then return nil end
+
     local overrideCapacity, overrideTier = vehicleTrunkOverrideCapacity(container)
     if overrideCapacity then return overrideCapacity, overrideTier end
 
     if not vehicleTrunkPart(container) then return nil end
 
     local multiplier = capacityMultiplierOption("VehicleTrunkMultiplier")
-    if multiplier == 1 then return nil end
 
     originalCapacity = tonumber(originalCapacity)
     if not originalCapacity or originalCapacity <= 0 then return nil end
 
-    return math.max(1, math.floor((originalCapacity * multiplier) + 0.5)), "vehicle-trunk"
+    local scaledCapacity = math.max(1, math.floor((originalCapacity * multiplier) + 0.5))
+    local targetCapacity = math.max(capacityOption("VehicleTrunkMinimumCapacity"), scaledCapacity)
+    if targetCapacity == originalCapacity then return nil end
+
+    return targetCapacity, targetCapacity > scaledCapacity and "vehicle-trunk-minimum" or "vehicle-trunk"
 end
 
 local function overrideCapacityForContainer(container)
@@ -644,6 +651,26 @@ local function effectiveCapacityForCharacter(container, character, capacity)
     return math.ceil(effectiveCapacity)
 end
 
+local function effectiveCapacityForVehicleTrunk(container, character, capacity)
+    local parent = call(container, "getParent")
+
+    if character
+        and not instanceof(parent, "IsoGameCharacter")
+        and not instanceof(parent, "IsoDeadBody")
+        and container:getType() ~= "floor"
+    then
+        if characterHasTrait(character, "Organized") then
+            return math.floor(math.max(capacity * 1.3, capacity + 1))
+        end
+
+        if characterHasTrait(character, "Disorganized") then
+            return math.floor(math.max(capacity * 0.7, 1))
+        end
+    end
+
+    return capacity
+end
+
 local function patchItemContainerMethods()
     if methodsPatched then return end
     if not (ItemContainer and ItemContainer.class) then return end
@@ -651,6 +678,8 @@ local function patchItemContainerMethods()
     local patched = 0
 
     if wrapMethod(ItemContainer.class, "getCapacity", function(original)
+        originalGetCapacityMethod = original
+
         return function(self)
             local capacity = overrideCapacityForContainer(self)
             if capacity then return capacity end
@@ -668,22 +697,14 @@ local function patchItemContainerMethods()
     if wrapMethod(ItemContainer.class, "getEffectiveCapacity", function(original)
         return function(self, character)
             local capacity = overrideCapacityForContainer(self)
-            if not capacity then
-                capacity = vehicleTrunkOverrideCapacity(self)
-            end
             if capacity then
                 return effectiveCapacityForCharacter(self, character, capacity)
             end
 
-            if vehicleTrunkPart(self) then
-                local multiplier = capacityMultiplierOption("VehicleTrunkMultiplier")
-                if multiplier ~= 1 then
-                    local vanillaCapacity = original(self, character)
-                    vanillaCapacity = tonumber(vanillaCapacity)
-                    if vanillaCapacity then
-                        return math.max(1, math.ceil(vanillaCapacity * multiplier))
-                    end
-                end
+            local originalCapacity = originalGetCapacityMethod and originalGetCapacityMethod(self)
+            capacity = targetCapacityForVehicleTrunk(self, originalCapacity)
+            if capacity then
+                return effectiveCapacityForVehicleTrunk(self, character, capacity)
             end
 
             return original(self, character)
@@ -695,14 +716,8 @@ local function patchItemContainerMethods()
     if wrapMethod(ItemContainer.class, "hasRoomFor", function(original)
         return function(self, character, item)
             local capacity = overrideCapacityForContainer(self)
-            if not capacity then
-                capacity = vehicleTrunkOverrideCapacity(self)
-            end
-            if not capacity and vehicleTrunkPart(self) then
-                local multiplier = capacityMultiplierOption("VehicleTrunkMultiplier")
-                if multiplier ~= 1 then
-                    capacity = 1
-                end
+            if not capacity and originalGetCapacityMethod then
+                capacity = targetCapacityForVehicleTrunk(self, originalGetCapacityMethod(self))
             end
             if not capacity then return original(self, character, item) end
 
@@ -774,6 +789,7 @@ local function onGameStart()
         ", StackableCapacity=" .. tostring(option("StackableCapacity")) ..
         ", TallCapacity=" .. tostring(option("TallCapacity")) ..
         ", StandardCapacity=" .. tostring(option("StandardCapacity")) ..
+        ", VehicleTrunkMinimumCapacity=" .. tostring(option("VehicleTrunkMinimumCapacity")) ..
         ", VehicleTrunkMultiplier=" .. tostring(option("VehicleTrunkMultiplier")) ..
         ", CapacityOverrides=" .. tostring(option("CapacityOverrides"))
     )
