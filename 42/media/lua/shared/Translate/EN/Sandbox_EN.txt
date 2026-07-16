@@ -2,7 +2,7 @@ Sandbox_EN = {
     Sandbox_CJSFurnitureStorageBoost = "CJS Furniture Storage Boost",
 
     Sandbox_CJSFurnitureStorageBoost_Enabled = "Enabled",
-    Sandbox_CJSFurnitureStorageBoost_Enabled_tooltip = "Normalizes furniture, placed container-item capacity, and vehicle trunk capacity.",
+    Sandbox_CJSFurnitureStorageBoost_Enabled_tooltip = "Normalizes furniture, non-wearable container-item capacity, and vehicle trunk capacity.",
 
     Sandbox_CJSFurnitureStorageBoost_StackableCapacity = "Stackable Furniture Capacity",
     Sandbox_CJSFurnitureStorageBoost_StackableCapacity_tooltip = "Capacity for stackable furniture containers.",
@@ -11,7 +11,7 @@ Sandbox_EN = {
     Sandbox_CJSFurnitureStorageBoost_TallCapacity_tooltip = "Capacity for tall non-stackable furniture containers.",
 
     Sandbox_CJSFurnitureStorageBoost_StandardCapacity = "Standard Container Capacity",
-    Sandbox_CJSFurnitureStorageBoost_StandardCapacity_tooltip = "Capacity for non-stackable, non-tall furniture containers and placed non-wearable container items.",
+    Sandbox_CJSFurnitureStorageBoost_StandardCapacity_tooltip = "Capacity for non-stackable, non-tall furniture containers and non-wearable container items, whether placed, held, or stored.",
 
     Sandbox_CJSFurnitureStorageBoost_VehicleTrunkMinimumCapacity = "Minimum Vehicle Trunk Capacity",
     Sandbox_CJSFurnitureStorageBoost_VehicleTrunkMinimumCapacity_tooltip = "Minimum base capacity for vehicle and trailer trunks after the trunk multiplier and before Organized or Disorganized. Explicit capacity overrides take precedence.",

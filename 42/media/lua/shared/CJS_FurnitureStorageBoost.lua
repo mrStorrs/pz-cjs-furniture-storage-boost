@@ -426,7 +426,11 @@ local function overrideCapacityForContainer(container)
     if not container then return nil end
 
     local parent = call(container, "getParent")
-    local itemCapacity = overrideCapacityForItem(containerItemFor(container, parent))
+    local item = containerItemFor(container, parent)
+    local itemCapacity = overrideCapacityForItem(item)
+    if not itemCapacity and shouldBoostContainerItem(item) then
+        itemCapacity = targetCapacityForItem(item)
+    end
     if itemCapacity then return itemCapacity end
 
     if not parent then return nil end
@@ -498,7 +502,8 @@ local function boostContainerItem(item)
     if not shouldBoostContainerItem(item) then return false end
 
     local container = itemContainer(item)
-    local currentCapacity = call(container, "getCapacity")
+    local currentCapacity = originalGetCapacityMethod and originalGetCapacityMethod(container)
+        or call(container, "getCapacity")
     currentCapacity = tonumber(currentCapacity)
     if not currentCapacity or currentCapacity <= 0 then return false end
 
@@ -522,7 +527,7 @@ local function boostContainerItem(item)
     modData[APPLIED_CAPACITY_PREFIX .. ITEM_CONTAINER_INDEX] = boostedCapacity
 
     debugLog(
-        "Boosted placed item " .. tostring(call(item, "getFullType") or item) ..
+        "Boosted container item " .. tostring(call(item, "getFullType") or item) ..
         " capacity " .. tostring(currentCapacity) ..
         " -> " .. tostring(boostedCapacity) ..
         " (original " .. tostring(originalCapacity) ..
