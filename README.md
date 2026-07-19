@@ -2,7 +2,7 @@
 
 Project Zomboid B42 mod that normalizes storage capacity for world furniture containers, non-wearable box/case-style container items, and vehicle trunks.
 
-It does not alter wearable inventory containers such as backpacks, clothing, vests, satchels, or fanny packs. Non-wearable container items such as ammo boxes, toolboxes, tackle boxes, cases, and compatible carts receive their boosted capacity whether placed, held, or stored in another inventory.
+It does not alter wearable inventory containers such as backpacks, clothing, vests, satchels, or fanny packs. Non-wearable container items such as ammo boxes, toolboxes, tackle boxes, cases, and compatible carts receive their boosted capacity whether placed, held, or stored in another inventory. Vehicle trunks include native truck beds plus real vehicle containers whose part ID or area identifies them as a trunk, truck bed, or cargo compartment.
 
 The mod includes a small capacity override for `ItemContainer:getCapacity()`, `getEffectiveCapacity()`, and `hasRoomFor()`. This follows the same core approach as JB Max Capacity Override, but limits item-container changes to eligible non-wearable containers. Furniture and placed-item overrides are persisted on their owning object or item instead of by global container type.
 
@@ -24,7 +24,7 @@ Default capacity tiers:
 - `Capacity Overrides`: comma-delimited `key=value` entries for individual overrides.
 - `Debug Logging`: prints capacity changes to the console.
 
-Override keys can be a container type, sprite name, moveable name, item full type, item type, item name, or vehicle part id/type. Example:
+Override keys can be a container type, sprite name, moveable name, item full type, item type, item name, or vehicle part ID/area. Example:
 
 ```text
 Base.Toolbox=75,location_shop_generic_01_20=250,Crate=125,TruckBed=180

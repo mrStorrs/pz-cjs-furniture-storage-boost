@@ -379,9 +379,29 @@ local function targetCapacityForItem(item)
     return capacityOption("StandardCapacity"), "standard-item"
 end
 
+local function hasVehicleTrunkMarker(value)
+    local key = normalizedKey(value)
+    if not key then return false end
+
+    return string.find(key, "trunk", 1, true) ~= nil
+        or string.find(key, "truckbed", 1, true) ~= nil
+        or string.find(key, "truck bed", 1, true) ~= nil
+        or string.find(key, "cargo", 1, true) ~= nil
+end
+
 local function vehicleTrunkPart(container)
     local vehiclePart = call(container, "getVehiclePart")
-    if vehiclePart and call(vehiclePart, "isVehicleTrunk") == true then
+    if not vehiclePart then return nil end
+
+    if call(vehiclePart, "isVehicleTrunk") == true then
+        return vehiclePart
+    end
+
+    if call(vehiclePart, "isContainer") ~= true then return nil end
+
+    if hasVehicleTrunkMarker(call(vehiclePart, "getId"))
+        or hasVehicleTrunkMarker(call(vehiclePart, "getArea"))
+    then
         return vehiclePart
     end
 
@@ -398,7 +418,7 @@ local function vehicleTrunkOverrideCapacity(container)
     local inventoryItem = call(vehiclePart, "getInventoryItem")
 
     addKey(keys, call(vehiclePart, "getId"))
-    addKey(keys, call(vehiclePart, "getType"))
+    addKey(keys, call(vehiclePart, "getArea"))
     addKey(keys, call(inventoryItem, "getFullType"))
     addKey(keys, call(inventoryItem, "getType"))
     addKey(keys, call(inventoryItem, "getName"))

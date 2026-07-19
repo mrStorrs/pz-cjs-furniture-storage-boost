@@ -110,25 +110,31 @@ local function newCharacter(trait)
     return character
 end
 
-local function newTrunk(capacity, contentsWeight)
+local function newTrunk(capacity, contentsWeight, definition)
+    definition = definition or {}
+
     local vehiclePart = {}
 
     function vehiclePart:isVehicleTrunk()
-        return true
+        return definition.isVehicleTrunk ~= false
     end
 
     function vehiclePart:getId()
-        return "TruckBed"
+        return definition.id or "TruckBed"
     end
 
-    function vehiclePart:getType()
-        return "TruckBed"
+    function vehiclePart:getArea()
+        return definition.area
+    end
+
+    function vehiclePart:isContainer()
+        return definition.isContainer ~= false
     end
 
     local trunk = {
         _capacity = capacity,
         _contentsWeight = contentsWeight or 0,
-        _type = "TruckBed",
+        _type = definition.containerType or "TruckBed",
         _parent = {
             _class = "BaseVehicle",
         },
@@ -290,6 +296,43 @@ local largeTrunk = newTrunk(100)
 assertEqual(200, largeTrunk:getCapacity(), "large trunk keeps scaled capacity")
 assertEqual(260, largeTrunk:getEffectiveCapacity(organized), "large trunk organized capacity")
 assertEqual(140, largeTrunk:getEffectiveCapacity(disorganized), "large trunk disorganized capacity")
+
+SandboxVars.CJSFurnitureStorageBoost.VehicleTrunkMultiplier = 300
+local broncoTrunk = newTrunk(75, 0, {
+    id = "BR89Trunk",
+    area = "TruckBed",
+    isVehicleTrunk = false,
+})
+assertEqual(225, broncoTrunk:getCapacity(), "custom trunk id receives the configured multiplier")
+assertEqual(292, broncoTrunk:getEffectiveCapacity(organized), "custom trunk keeps organized capacity")
+
+local customTruckBed = newTrunk(60, 0, {
+    id = "RearStorage",
+    area = "TruckBed",
+    isVehicleTrunk = false,
+    containerType = "RearStorage",
+})
+assertEqual(180, customTruckBed:getCapacity(), "custom truck-bed area receives the configured multiplier")
+SandboxVars.CJSFurnitureStorageBoost.CapacityOverrides = "TruckBed=175"
+assertEqual(175, customTruckBed:getCapacity(), "custom truck-bed area accepts an explicit capacity override")
+SandboxVars.CJSFurnitureStorageBoost.CapacityOverrides = ""
+
+local cargoCompartment = newTrunk(70, 0, {
+    id = "CargoHold",
+    area = "RearStorage",
+    isVehicleTrunk = false,
+    containerType = "RearStorage",
+})
+assertEqual(210, cargoCompartment:getCapacity(), "custom cargo compartment receives the configured multiplier")
+
+local gloveBox = newTrunk(7, 0, {
+    id = "GloveBox",
+    area = "SeatFrontRight",
+    isVehicleTrunk = false,
+    containerType = "GloveBox",
+})
+assertEqual(7, gloveBox:getCapacity(), "non-trunk vehicle containers keep their vanilla capacity")
+SandboxVars.CJSFurnitureStorageBoost.VehicleTrunkMultiplier = 200
 
 local ordinaryContainer = setmetatable({
     _capacity = 50,
