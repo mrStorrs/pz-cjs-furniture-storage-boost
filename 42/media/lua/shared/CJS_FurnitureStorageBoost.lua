@@ -326,9 +326,15 @@ local function objectBlocksFullPlacement(object)
     return true
 end
 
+local function objectIsKnownTallFixture(object)
+    return normalizedKey(objectPropertyValue(object, "GroupName")) == "military"
+        and normalizedKey(objectPropertyValue(object, "CustomName")) == "shelves"
+end
+
 local function objectIsTall(object)
     if objectPropertyIs(object, "IsHigh") then return true end
     if objectBlocksFullPlacement(object) then return true end
+    if objectIsKnownTallFixture(object) then return true end
 
     local gridCount = spriteGridCount(objectSpriteGrid(object))
     return gridCount >= 3

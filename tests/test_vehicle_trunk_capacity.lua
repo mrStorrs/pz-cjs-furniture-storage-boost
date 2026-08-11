@@ -398,6 +398,18 @@ local multiTileObject, multiTileContainer = newWorldContainer("fixtures_storage_
 callbacks.OnObjectAdded(multiTileObject)
 assertEqual(300, multiTileContainer:getCapacity(), "three-part furniture keeps tall fallback capacity")
 
+local militaryShelves, militaryShelvesContainer = newWorldContainer(
+    "shisan_furniture_1_48",
+    { GroupName = "Military", CustomName = "Shelves" },
+    50,
+    2
+)
+militaryShelves._modData.CJSFSB_OverrideCapacity_0 = 150
+militaryShelves._modData.CJSFSB_OriginalCapacity_0 = 50
+militaryShelves._modData.CJSFSB_AppliedCapacity_0 = 150
+callbacks.OnObjectAdded(militaryShelves)
+assertEqual(300, militaryShelvesContainer:getCapacity(), "Raccoon City military shelves update from standard to tall capacity per side")
+
 SandboxVars.CJSFurnitureStorageBoost.CapacityOverrides = "Furniture Cabinet=275"
 local namedCabinet, namedCabinetContainer = newWorldContainer(
     "fixtures_cabinets_01_4",
