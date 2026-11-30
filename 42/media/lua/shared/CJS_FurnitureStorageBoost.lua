@@ -114,6 +114,7 @@ end
 
 local function isExcludedWorldObject(object)
     if not object then return true end
+    if instanceof(object, "BaseVehicle") then return true end
     if instanceof(object, "IsoDeadBody") then return true end
     if instanceof(object, "IsoWorldInventoryObject") then return true end
     if instanceof(object, "IsoPlayer") then return true end
@@ -414,14 +415,10 @@ local function vehicleTrunkPart(container)
     return nil
 end
 
-local function vehicleTrunkOverrideCapacity(container)
-    if not option("Enabled") then return nil end
-
-    local vehiclePart = vehicleTrunkPart(container)
-    if not vehiclePart then return nil end
+local function vehicleTrunkOverrideCapacity(container, vehiclePart, inventoryItem)
+    if option("CapacityOverrides") == "" then return nil end
 
     local keys = {}
-    local inventoryItem = call(vehiclePart, "getInventoryItem")
 
     addKey(keys, call(vehiclePart, "getId"))
     addKey(keys, call(vehiclePart, "getArea"))
@@ -436,17 +433,20 @@ end
 local function targetCapacityForVehicleTrunk(container, originalCapacity)
     if not option("Enabled") then return nil end
 
-    local overrideCapacity, overrideTier = vehicleTrunkOverrideCapacity(container)
+    local part = vehicleTrunkPart(container)
+    if not part then return nil end
+    local installed = part:getInventoryItem()
+    local overrideCapacity, overrideTier = vehicleTrunkOverrideCapacity(container, part, installed)
     if overrideCapacity then return overrideCapacity, overrideTier end
-
-    if not vehicleTrunkPart(container) then return nil end
 
     local multiplier = capacityMultiplierOption("VehicleTrunkMultiplier")
 
     originalCapacity = tonumber(originalCapacity)
     if not originalCapacity or originalCapacity <= 0 then return nil end
 
-    local scaledCapacity = math.max(1, math.floor((originalCapacity * multiplier) + 0.5))
+    -- Vanilla reduces the live container capacity with part damage. Scale from the installed cargo rating.
+    local ratedCapacity = math.max(originalCapacity, installed and installed:getMaxCapacity() or 0)
+    local scaledCapacity = math.max(1, math.floor((ratedCapacity * multiplier) + 0.5))
     local targetCapacity = math.max(capacityOption("VehicleTrunkMinimumCapacity"), scaledCapacity)
     if targetCapacity == originalCapacity then return nil end
 
@@ -458,6 +458,7 @@ local function overrideCapacityForContainer(container)
     if not container then return nil end
 
     local parent = call(container, "getParent")
+    if parent and instanceof(parent, "BaseVehicle") then return nil end
     local item = containerItemFor(container, parent)
     local itemCapacity = overrideCapacityForItem(item)
     if not itemCapacity and shouldBoostContainerItem(item) then

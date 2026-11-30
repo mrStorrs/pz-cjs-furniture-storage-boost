@@ -115,6 +115,10 @@ local function newTrunk(capacity, contentsWeight, definition)
 
     local vehiclePart = {}
 
+    function vehiclePart:getInventoryItem()
+        return definition.installed
+    end
+
     function vehiclePart:isVehicleTrunk()
         return definition.isVehicleTrunk ~= false
     end
@@ -298,6 +302,15 @@ assertEqual(260, largeTrunk:getEffectiveCapacity(organized), "large trunk organi
 assertEqual(140, largeTrunk:getEffectiveCapacity(disorganized), "large trunk disorganized capacity")
 
 SandboxVars.CJSFurnitureStorageBoost.VehicleTrunkMultiplier = 300
+for _, example in ipairs({{40, 150}, {55, 165}, {85, 255}, {150, 450}}) do
+    local installed = {getMaxCapacity = function() return example[1] end}
+    local damaged = newTrunk(30, 5, {installed = installed})
+    assertEqual(example[2], damaged:getCapacity(), "damaged trunk scales from installed rating")
+    assertEqual(example[2], damaged:getEffectiveCapacity(nil), "loot window uses rated capacity")
+    assertEqual(true, damaged:hasRoomFor(nil, example[2] - 5), "transfer fits rated trunk")
+    assertEqual(false, damaged:hasRoomFor(nil, example[2] - 4), "transfer respects rated limit")
+end
+
 local broncoTrunk = newTrunk(75, 0, {
     id = "BR89Trunk",
     area = "TruckBed",

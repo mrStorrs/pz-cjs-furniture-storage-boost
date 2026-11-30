@@ -11,7 +11,7 @@ Default capacity tiers:
 - Stackable furniture containers: `100`.
 - Tall or full-height non-stackable furniture containers, including full-height cabinets, bookcases, and lockers: `300`.
 - Non-stackable, non-tall furniture containers and non-wearable item containers: `150`.
-- Vehicle trunks and trailer trunks: their vanilla capacity multiplied by `Vehicle Trunk Multiplier`, with a minimum base capacity of `150` after scaling.
+- Vehicle trunks and trailer trunks: the greater of their installed part’s rated capacity and live vanilla capacity, multiplied by `Vehicle Trunk Multiplier`, with a minimum base capacity of `150` after scaling.
 
 ## Sandbox Options
 
@@ -20,7 +20,7 @@ Default capacity tiers:
 - `Tall Furniture Capacity`: capacity for tall or full-height non-stackable furniture containers.
 - `Standard Container Capacity`: capacity for non-stackable, non-tall furniture containers and non-wearable item containers.
 - `Minimum Vehicle Trunk Capacity`: minimum base capacity after the trunk multiplier and before Organized/Disorganized capacity changes. Default `150`.
-- `Vehicle Trunk Multiplier`: percent of each vehicle trunk or trailer trunk's vanilla capacity. Default `200`. `100` disables scaling, but the minimum trunk capacity still applies.
+- `Vehicle Trunk Multiplier`: percent of each trunk’s rated capacity (live capacity for cargo without a rated item). Default `200`. `100` disables scaling, but the minimum trunk capacity still applies.
 - `Capacity Overrides`: comma-delimited `key=value` entries for individual overrides.
 - `Debug Logging`: prints capacity changes to the console.
 

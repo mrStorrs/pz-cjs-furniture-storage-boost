@@ -17,7 +17,7 @@ Sandbox_EN = {
     Sandbox_CJSFurnitureStorageBoost_VehicleTrunkMinimumCapacity_tooltip = "Minimum base capacity for vehicle and trailer trunks after the trunk multiplier and before Organized or Disorganized. Explicit capacity overrides take precedence.",
 
     Sandbox_CJSFurnitureStorageBoost_VehicleTrunkMultiplier = "Vehicle Trunk Multiplier",
-    Sandbox_CJSFurnitureStorageBoost_VehicleTrunkMultiplier_tooltip = "Percent of each vehicle trunk or trailer trunk's vanilla capacity. 100 disables scaling, but the minimum trunk capacity still applies.",
+    Sandbox_CJSFurnitureStorageBoost_VehicleTrunkMultiplier_tooltip = "Percent of the installed trunk's rated capacity or its current capacity, whichever is greater. At 100 the minimum still applies.",
 
     Sandbox_CJSFurnitureStorageBoost_CapacityOverrides = "Capacity Overrides",
     Sandbox_CJSFurnitureStorageBoost_CapacityOverrides_tooltip = "Comma-delimited key=value overrides. Keys can be container type, sprite name, moveable name, item full type, item type, item name, or vehicle part id/type.",
